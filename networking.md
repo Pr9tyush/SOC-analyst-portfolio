@@ -57,3 +57,94 @@ nslookup google.com           # DNS lookup
 ping -c 3 8.8.8.8             # reachability
 curl -I https://example.com   # HTTP headers
 nc -zv 10.0.2.2 53            # port test
+Flags: ss -tulnp
+-t TCP
+
+-u UDP
+
+-l listening
+
+-n numeric
+
+-p process (needs sudo to see other users' processes)
+
+ARP Spoofing Indicator
+ip neigh shows IP ↔ MAC. If gateway/DNS IP suddenly changes MAC, or one IP has two MACs → ARP spoofing / MITM.
+
+Wireshark Filters
+text
+ip.addr == 10.0.2.15              # all traffic to/from host
+tcp.port == 443                   # HTTPS
+tcp.port == 22                    # SSH
+dns                               # DNS queries/responses
+tcp.flags.syn == 1                # SYN (scans/handshake)
+tcp.flags.reset == 1              # RST (closed/aborted)
+http.request.method == "GET"      # cleartext HTTP GET
+tcp.stream == 0                   # one conversation
+!(arp || icmp)                    # hide ARP/ICMP noise
+Key Skills
+Follow → TCP Stream: reconstruct one conversation.
+
+Useful for: cleartext HTTP data, credentials, malware download, C2 patterns.
+
+HTTPS is encrypted → gibberish.
+
+It is an analysis tool, not an attack tool.
+
+Statistics → Conversations: top talkers.
+
+Color rules: Black = bad TCP, Red = errors, Green = HTTP.
+
+Lab Findings
+TCP handshake found on port 443 (SYN → SYN-ACK → ACK).
+
+DNS: google.com resolved via 172.20.10.1 to 192.178.158.138, .100, .113, .139, .102, .101.
+
+SSH was aborted at password prompt → no port 22 packets in capture.
+
+Nmap & Scan Recognition
+bash
+sudo nmap -sS -p 1-100 10.0.2.2       # SYN scan (half-open, stealthy, root)
+nmap -sT -p 22,80,443 10.0.2.2        # TCP connect scan (full handshake, noisy)
+sudo nmap -sU -p 53,67,68 10.0.2.2    # UDP scan
+sudo nmap -sV -O 10.0.2.2             # version + OS detection
+sudo nmap -sn 10.0.2.0/24             # ping sweep
+-sS vs -sT
+-sS (SYN scan): sends SYN; on SYN-ACK sends RST instead of ACK. Does not complete handshake. Fast, stealthy, needs root.
+
+-sT (connect scan): uses OS connect(), completes full 3-way handshake, then closes. No root needed, noisy, apps/logs see it.
+
+SOC Detection Rules
+Pattern	What it is
+1 source → 200 different ports in 5 sec	Port scan
+1 source → 1 port 500 times in 2 min	Brute force (SSH/RDP)
+SYN with no SYN-ACK	filtered/closed
+SYN → RST-ACK	port closed
+SYN → SYN-ACK → RST	open, then reset
+Quiz Corrections
+DNS big response → TCP 53 fallback, not reset/not found.
+
+ip route → mention default via <gw> dev <iface>.
+
+ss -tulnp = listening only; ss -tnp = all TCP connections. -p needs sudo for other users' processes.
+
+Many ports = scan. One port many times = brute force.
+
+SYN → RST-ACK = closed. SYN → SYN-ACK → RST = open then reset.
+
+Follow TCP Stream = analysis, shows cleartext exposure, not "hacking."
+
+What I Learned
+DNS is UDP 53 normally, TCP 53 for big replies/zone transfers.
+
+TCP handshake = SYN → SYN-ACK → ACK. RST aborts.
+
+ip route default gateway is where internet traffic leaves.
+
+ss -tulnp shows exposed services on my machine.
+
+Wireshark filters isolate handshakes, DNS, HTTP fast.
+
+Nmap -sS half-open, -sT full connect.
+
+200 different ports = scan; 500 hits on port 22 = brute force
