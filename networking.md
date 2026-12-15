@@ -57,6 +57,8 @@ nslookup google.com           # DNS lookup
 ping -c 3 8.8.8.8             # reachability
 curl -I https://example.com   # HTTP headers
 nc -zv 10.0.2.2 53            # port test
+
+
 Flags: ss -tulnp
 -t TCP
 
